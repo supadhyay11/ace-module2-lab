@@ -14,6 +14,8 @@ import { challenges } from '../data/datacache'
 import * as security from '../lib/insecurity'
 import { UserModel } from '../models/user'
 import * as utils from '../lib/utils'
+// @ts-expect-error FIXME due to non-existing type definitions for notevil
+import { eval as safeEval } from 'notevil'
 
 const entities = new Entities()
 
@@ -58,7 +60,15 @@ export function getUserProfile () {
         if (!code) {
           throw new Error('Username is null')
         }
-        username = eval(code) // eslint-disable-line no-eval
+        const dangerousKeywords = [
+          'process', 'global', 'require', 'constructor', 'prototype', '__proto__',
+          'exec', 'spawn', 'eval', 'Function', 'child_process', 'fs', 'import',
+          'module', 'system', 'mainModule', 'this', 'os', 'path'
+        ]
+        if (dangerousKeywords.some(keyword => code.toLowerCase().includes(keyword.toLowerCase()))) {
+          throw new Error('Blocked dangerous keyword execution')
+        }
+        username = safeEval(code)
       } catch (err) {
         username = '\\' + username
       }
